@@ -208,6 +208,16 @@
   function toCal(d) {
     return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + 'T' + pad(d.getHours()) + pad(d.getMinutes()) + '00';
   }
+  function makeIcs(text, start, end) {
+    const u = d => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+    const t = text.replace(/[,;]/g, m => '\\' + m);
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//pripominka//CS', 'BEGIN:VEVENT',
+      'UID:' + Date.now() + '@pripominka', 'DTSTAMP:' + u(new Date()),
+      'DTSTART:' + u(start), 'DTEND:' + u(end), 'SUMMARY:' + t,
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + t, 'TRIGGER:-PT0M', 'END:VALARM',
+      'END:VEVENT', 'END:VCALENDAR'];
+    return URL.createObjectURL(new Blob([lines.join('\r\n') + '\r\n'], { type: 'text/calendar;charset=utf-8' }));
+  }
   function deviceTz() {
     try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Prague'; }
     catch (e) { return 'Europe/Prague'; }
@@ -228,20 +238,22 @@
     const webLink = '<a href="' + webUrl + '" target="_blank" rel="noopener">webový Kalendář</a>';
 
     if (/Android/i.test(navigator.userAgent)) {
-      const q = '?text=' + encodeURIComponent(text) +
+      const q = '?action=TEMPLATE&text=' + encodeURIComponent(text) +
         '&dates=' + toCal(start) + '/' + toCal(end) +
         '&ctz=' + encodeURIComponent(deviceTz());
       const fb = ';S.browser_fallback_url=' + encodeURIComponent(webUrl) + ';end';
       const esc = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
       // 1) odkaz přímo do aplikace Google Kalendář (vynucený balíček)
-      const appIntent = 'intent://calendar.google.com/calendar/r/eventedit' + q +
+      const appIntent = 'intent://www.google.com/calendar/event' + q +
         '#Intent;scheme=https;package=com.google.android.calendar' + fb;
       // 2) systémový záměr pro libovolnou aplikaci Kalendář
       const sysIntent = 'intent:#Intent;action=android.intent.action.INSERT;type=vnd.android.cursor.dir/event' +
         ';S.title=' + encodeURIComponent(text) +
         ';l.beginTime=' + start.getTime() +
         ';l.endTime=' + end.getTime() + fb;
-      $('result').innerHTML = 'Otevírám aplikaci Kalendář. Když se otevře web, zkus ' +
+      const ics = makeIcs(text, start, end);
+      $('result').innerHTML = 'Otevírám aplikaci Kalendář. Když nenabídne předvyplněnou událost, zkus ' +
+        '<a href="' + ics + '" download="pripominka.ics">soubor s upozorněním (.ics)</a>, ' +
         '<a href="' + esc(sysIntent) + '">systémový Kalendář</a> nebo ' + webLink + '.';
       window.location.href = appIntent;
     } else {
