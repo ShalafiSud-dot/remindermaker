@@ -228,14 +228,22 @@
     const webLink = '<a href="' + webUrl + '" target="_blank" rel="noopener">webový Kalendář</a>';
 
     if (/Android/i.test(navigator.userAgent)) {
-      // Nejdřív aplikace Kalendář (systémový záměr INSERT), jinak záložní webový odkaz
-      const intent = 'intent:#Intent;action=android.intent.action.INSERT;type=vnd.android.cursor.dir/event' +
+      const q = '?text=' + encodeURIComponent(text) +
+        '&dates=' + toCal(start) + '/' + toCal(end) +
+        '&ctz=' + encodeURIComponent(deviceTz());
+      const fb = ';S.browser_fallback_url=' + encodeURIComponent(webUrl) + ';end';
+      const esc = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+      // 1) odkaz přímo do aplikace Google Kalendář (vynucený balíček)
+      const appIntent = 'intent://calendar.google.com/calendar/r/eventedit' + q +
+        '#Intent;scheme=https;package=com.google.android.calendar' + fb;
+      // 2) systémový záměr pro libovolnou aplikaci Kalendář
+      const sysIntent = 'intent:#Intent;action=android.intent.action.INSERT;type=vnd.android.cursor.dir/event' +
         ';S.title=' + encodeURIComponent(text) +
         ';l.beginTime=' + start.getTime() +
-        ';l.endTime=' + end.getTime() +
-        ';S.browser_fallback_url=' + encodeURIComponent(webUrl) + ';end';
-      $('result').innerHTML = 'Otevírám aplikaci Kalendář. Když se nic nestane, použij ' + webLink + '.';
-      window.location.href = intent;
+        ';l.endTime=' + end.getTime() + fb;
+      $('result').innerHTML = 'Otevírám aplikaci Kalendář. Když se otevře web, zkus ' +
+        '<a href="' + esc(sysIntent) + '">systémový Kalendář</a> nebo ' + webLink + '.';
+      window.location.href = appIntent;
     } else {
       const w = window.open(webUrl, '_blank', 'noopener');
       $('result').innerHTML = w ? 'Otevřeno v Kalendáři. Klepni na Uložit.' : 'Pokračuj přes ' + webLink + '.';
